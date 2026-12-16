@@ -36,12 +36,18 @@ export interface AgentSessionWatcher extends TypedDisposable {
   replaySessionStart(sessionIds?: string[]): void
 }
 
+/** Sessions a runtime knows outside its watcher (e.g. Claude sessions seen
+ *  only through hooks), listed and replayed on panel open like the watcher's. */
+export type SessionReplaySource = Pick<AgentSessionWatcher, 'getActiveSessions' | 'replaySessionStart'>
+
 /** A running runtime: its watcher, a status line describing its connection,
  *  and a disposer for runtime-specific resources beyond the watcher itself
  *  (e.g. the Claude hook server and discovery file). */
 export interface AgentRuntime {
   readonly mode: AgentRuntimeMode
   readonly watcher: AgentSessionWatcher
+  /** Sessions the watcher doesn't own, if the runtime has any. */
+  readonly extraSessions?: SessionReplaySource
   /** Human-readable connection status for the webview. May change over time. */
   connectionStatus(): string
   dispose(): void

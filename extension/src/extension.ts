@@ -143,16 +143,21 @@ function promptHookSetupIfNeededForClaude(context: vscode.ExtensionContext): voi
 
 function collectActiveSessions(): ReturnType<AgentRuntime['watcher']['getActiveSessions']> {
   const all: ReturnType<AgentRuntime['watcher']['getActiveSessions']> = []
-  for (const r of runtimes) all.push(...r.watcher.getActiveSessions())
+  for (const r of runtimes) {
+    all.push(...r.watcher.getActiveSessions())
+    if (r.extraSessions) all.push(...r.extraSessions.getActiveSessions())
+  }
   return all
 }
 
 function replaySessions(sessionIds: string[]): void {
   for (const r of runtimes) {
-    const ownIds = r.watcher.getActiveSessions()
-      .map(s => s.id)
-      .filter(id => sessionIds.includes(id))
-    if (ownIds.length > 0) r.watcher.replaySessionStart(ownIds)
+    for (const source of r.extraSessions ? [r.watcher, r.extraSessions] : [r.watcher]) {
+      const ownIds = source.getActiveSessions()
+        .map(s => s.id)
+        .filter(id => sessionIds.includes(id))
+      if (ownIds.length > 0) source.replaySessionStart(ownIds)
+    }
   }
 }
 
