@@ -16,6 +16,7 @@ import { scanSubagentsDir, readSubagentNewLines, newestSubagentMtime } from '../
 import { followSession } from '../extension/src/session-relocation'
 import { handlePermissionDetection } from '../extension/src/permission-detection'
 import { CodexSessionWatcher } from '../extension/src/codex-session-watcher'
+import { HookSessionTracker } from '../extension/src/hook-sessions'
 import {
   INACTIVITY_TIMEOUT_MS, SCAN_INTERVAL_MS, ACTIVE_SESSION_AGE_S, POLL_FALLBACK_MS,
   SESSION_ID_DISPLAY, SYSTEM_PROMPT_BASE_TOKENS, ORCHESTRATOR_NAME,
@@ -117,6 +118,8 @@ function broadcastSessionLifecycle(type: 'started' | 'ended' | 'updated', sessio
 // ─── Session watcher ────────────────────────────────────────────────────────
 
 const sessions = new Map<string, WatchedSession>()
+/** Sessions seen only through hooks: no transcript is being watched for them. */
+const hookSessions = new HookSessionTracker()
 
 function elapsed(sessionId?: string): number {
   if (sessionId) {
@@ -222,6 +225,9 @@ function watchSession(sessionId: string, filePath: string) {
   parser.extractSessionLabel(catchUpEntries, session)
 
   broadcastSessionLifecycle('started', sessionId, session.label)
+  // A session first seen through hooks already has a tab, which only turns
+  // active again on 'started'. The transcript owns it from here: pass its label.
+  if (hookSessions.release(sessionId)) broadcastSessionLifecycle('updated', sessionId, session.label)
   broadcastEvent({
     time: 0, type: 'agent_spawn',
     payload: { name: ORCHESTRATOR_NAME, isMain: true, task: session.label, ...(session.model ? { model: session.model } : {}) },
@@ -410,7 +416,18 @@ export async function createRelay(options: RelayOptions): Promise<Relay> {
     }
 
     hookServer.onEvent((event: AgentEvent) => {
-      broadcast(JSON.stringify({ type: 'agent-event', event }))
+      const sessionId = event.sessionId
+      if (!sessionId || sessions.get(sessionId)?.sessionDetected) {
+        broadcast(JSON.stringify({ type: 'agent-event', event }))
+        return
+      }
+      // No transcript watched for this session: give it its own tab, and
+      // buffer its events so a client connecting later can replay them.
+      const change = hookSessions.record(event)
+      const label = hookSessions.get(sessionId)?.label ?? ''
+      if (change === 'started') broadcastSessionLifecycle('started', sessionId, label)
+      broadcastEvent(event)
+      if (change === 'ended') broadcastSessionLifecycle('ended', sessionId, label)
     })
 
     writeDiscoveryFile(hookPort, workspace)
@@ -502,6 +519,7 @@ export async function createRelay(options: RelayOptions): Promise<Relay> {
           startTime: session.sessionStartTime, lastActivityTime: session.lastActivityTime,
         })
       }
+      sessionList.push(...hookSessions.getActiveSessions().filter(s => !sessions.has(s.id)))
       if (codexWatcher) sessionList.push(...codexWatcher.getActiveSessions())
       if (sessionList.length > 0) {
         sendSSE(res, { type: 'session-list', sessions: sessionList })
