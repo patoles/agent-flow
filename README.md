@@ -145,6 +145,8 @@ Created by [Simon Patole](https://github.com/patoles), for [Antics](https://anti
 
 Want an MCP server for your product, or Claude Code set up for your team? [Work with me](https://simonpatole.com).
 
+Want to reach developers who run Claude Code and Codex every day? [Sponsor Agent Flow](SPONSORING.md).
+
 ## Privacy & Telemetry
 
 Agent Flow ships **opt-out** anonymous usage telemetry, enabled by default only
