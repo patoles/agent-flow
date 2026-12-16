@@ -7,6 +7,7 @@ dist
 
 # Auto-generated
 extension/README.md
+app/README.md
 scripts/.dev-relay.js
 scripts/.dev-relay.js.map
 app/dist/
