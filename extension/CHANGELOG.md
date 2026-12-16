@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.7
+
+- Fix: sessions that only reach Agent Flow through hooks now get their own tab (#113, #116)
+  - A session got a tab only when Agent Flow found its transcript file, so hook events for any other session were kept but never shown. They now open a tab, which ends on `SessionEnd` and stays listed when the panel reopens. Once the transcript is found, it takes the same tab over. The standalone app (`npx agent-flow-app`) gets the same behavior
+- The npm package now includes the README, so its npm page is no longer blank (#115)
+
 ## 0.9.6
 
 - Fix: parallel calls to the same tool now show up separately (#107, #110)
